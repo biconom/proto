@@ -27,6 +27,12 @@ service ArenaService {
     rpc ListArenas(google.protobuf.Empty) returns (biconom.types.Arena.Card.List);
 
     // ─── Циклы ──────────────────────────────────────────────
+    //
+    // Окно истории (core 1.10.69): без права ADMIN_FINANCE видны только 10
+    // последних циклов арены — текущий и 9 предыдущих (seq > total_cycles − 10).
+    // Цикл старше окна во всех методах ниже отвечает NOT_FOUND
+    // ARENA_CYCLE_NOT_FOUND — так же, как несуществующий. ListCycles просто не
+    // возвращает такие циклы. С ADMIN_FINANCE — вся история.
 
     // Получить метаданные конкретного цикла (leaderboard = null).
     rpc GetCycle(biconom.types.Arena.Cycle.Id) returns (biconom.types.Arena.Cycle);
