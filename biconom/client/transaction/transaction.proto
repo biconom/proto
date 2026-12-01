@@ -27,6 +27,223 @@ message HistoryRequest {
     
     // Параметры сортировки и лимита. По умолчанию — направление BACKWARD (от новых к старым) и лимит 100.
     optional biconom.types.Sort sort = 2;
+
+    // Фильтр (core 1.10.70). Не передан — история без фильтра, как раньше.
+    //
+    // Фильтр отбирает ГРУППЫ: группа попадает в ответ, если в ней есть хотя бы
+    // одна проводка пользователя, подходящая под фильтр, и отдаётся целиком —
+    // тем же визуальным блоком, что и без фильтра. Пагинация не меняется:
+    // cursor следующей страницы — groupId последнего блока ответа. Меньше
+    // `limit` блоков (или пустой ответ) — история под фильтр закончилась.
+    optional HistoryFilter filter = 3;
+}
+
+// Фильтр истории транзакций (core 1.10.70). Только чтение: ничего не
+// записывает и не строит индексов — проверяется на лету по тем же карточкам
+// (`Transaction.Group.Entry.details`), что видит пользователь.
+//
+// Проводка пользователя подходит, если выполнено ВСЁ:
+//   * conditions пуст ИЛИ подходит хотя бы одно условие (между собой — ИЛИ);
+//   * partner_username не задан ИЛИ партнёр — участник карточки в любой роли;
+//   * currency_ids пуст ИЛИ валюта проводки в списке;
+//   * время проводки в [created_from, created_to) (каждая граница необязательна).
+// Группа, где подходит хотя бы одна проводка, отдаётся целиком.
+//
+// Условие = вид операции (oneof) + его аргументы. Все аргументы необязательны:
+// не задан — любой, задан — должен совпасть с полем карточки. Номер варианта
+// oneof совпадает с номером поля карточки в `Entry.details`.
+//
+// Пример: чекбоксы «Винлайт», «Входящие переводы» и партнёр ivan:
+//   conditions = [
+//     {marketing_voucher_purchase: {tree_id: 1}}, {license_referral_bonus: {tree_id: 1}}, …,
+//     {transfer_in: {}}
+//   ], partner_username = "ivan"
+// Какие виды входят в чекбокс UI — решает фронт.
+//
+// Ошибка INVALID_ARGUMENT `TRANSACTION_HISTORY_FILTER_INVALID` (ничего не
+// прочитано), если: условий больше 128; условие без вида; числовой аргумент
+// равен 0; логин длиннее 64 символов; валют больше 32 или валюта 0;
+// created_from >= created_to; граница вне диапазона 1970..2106.
+// Логин сравнивается точно, без учёта регистра; пустой (из пробелов) — как не
+// заданный. Несуществующий логин — не ошибка: под него не подходит ничего.
+// Время — с точностью до секунды (nanos отбрасываются).
+message HistoryFilter {
+    repeated Condition conditions = 1;
+    optional string partner_username = 2;
+    repeated uint32 currency_ids = 3;
+    optional google.protobuf.Timestamp created_from = 4;
+    optional google.protobuf.Timestamp created_to = 5;
+
+    // Вид операции с аргументами.
+    message Condition {
+        oneof kind {
+            Receive receive = 4;
+            Withdrawal withdrawal = 5;
+            Any gift = 6;
+            Any adjustment = 7;
+            TransferIn transfer_in = 8;
+            TransferOut transfer_out = 9;
+            Exchange exchange = 10;
+            License marketing_voucher_purchase = 11;
+            License slot_capacity_upgrade = 12;
+            SlotTarget slot_manual_placement = 13;
+            SlotTarget activation_bonus = 14;
+            TradeReferralBonus trade_referral_bonus = 15;
+            LicenseBonus license_referral_bonus = 16;
+            Any dividend_pool_claim = 17;
+            ArenaPrize arena_prize = 18;
+            WithdrawalFee withdrawal_fee = 19;
+            LicenseBonus license_direct_bonus = 20;
+            SplitMatchingBonus split_matching_bonus = 21;
+            Any reinvest_discount = 22;
+            SlotQuestReward slot_quest_reward = 23;
+            WinTimeReferral win_time_referral = 24;
+            WintimeShopPurchase wintime_shop_purchase = 25;
+            StakingReferral staking_referral = 26;
+            StakingDeposit staking_deposit_fund = 27;
+            StakingDeposit staking_income = 28;
+            StakingDeposit staking_profit_reinvest = 29;
+            StakingDeposit staking_body_return = 30;
+            StakingRankBonus staking_rank_bonus = 31;
+            StakingDeposit staking_promo_token = 32;
+            StakingExtraIncome staking_extra_income = 33;
+            QuickStartTaskReward quick_start_task_reward = 34;
+            Any quick_start_completion_bonus = 35;
+            Lottery lottery_ticket = 36;
+            LotteryPrize lottery_prize = 37;
+        }
+    }
+
+    // Вид без аргументов.
+    message Any {}
+
+    // Пополнение.
+    message Receive {
+        optional uint32 payment_network_id = 1;
+    }
+
+    // Вывод.
+    message Withdrawal {
+        optional uint32 payment_network_id = 1;
+        optional uint32 withdrawal_id = 2;
+    }
+
+    // Комиссия вывода.
+    message WithdrawalFee {
+        optional uint32 withdrawal_id = 1;
+    }
+
+    // Входящий перевод: отправитель.
+    message TransferIn {
+        optional string sender_username = 1;
+    }
+
+    // Исходящий перевод: получатель.
+    message TransferOut {
+        optional string payee_username = 1;
+    }
+
+    // Обмен.
+    message Exchange {
+        optional uint32 trading_pair_id = 1;
+        optional uint32 exchange_id = 2;
+    }
+
+    // Покупка лицензии / расширение слота: дерево (WinLite, WinPro…) и слот.
+    message License {
+        optional uint32 tree_id = 1;
+        optional uint32 slot_id = 2;
+    }
+
+    // Ручная расстановка / бонус активации: дерево и целевой слот.
+    message SlotTarget {
+        optional uint32 tree_id = 1;
+        optional uint32 target_slot_id = 2;
+    }
+
+    // Реферальный / прямой бонус за лицензию.
+    message LicenseBonus {
+        optional uint32 tree_id = 1;
+        optional uint32 depth_level = 2;
+        optional string initiator_username = 3;
+        optional uint32 slot_id = 4;
+    }
+
+    // Бонус за покупку токена структурой.
+    message TradeReferralBonus {
+        optional uint32 trading_pair_id = 1;
+        optional uint32 depth_level = 2;
+        optional string initiator_username = 3;
+    }
+
+    // Матчинг-бонус.
+    message SplitMatchingBonus {
+        optional uint32 depth_level = 1;
+        optional string initiator_username = 2;
+    }
+
+    // Приз арены.
+    message ArenaPrize {
+        optional uint32 arena_id = 1;
+        optional uint32 cycle_seq = 2;
+    }
+
+    // Приз квеста слота.
+    message SlotQuestReward {
+        optional uint32 slot_id = 1;
+        optional uint32 quest_id = 2;
+    }
+
+    // Реферальная WinTime: приглашённый.
+    message WinTimeReferral {
+        optional string child_username = 1;
+    }
+
+    // Покупка в WinTime-магазине.
+    message WintimeShopPurchase {
+        optional uint32 product_id = 1;
+        optional uint32 tree_id = 2;
+        optional uint32 slot_id = 3;
+    }
+
+    // Реферальная стейкинга: чей депозит, какой депозит, глубина.
+    message StakingReferral {
+        optional string source_username = 1;
+        optional uint32 deposit_id = 2;
+        optional uint32 depth = 3;
+    }
+
+    // Операции по депозиту стейкинга (взнос, доход, реинвест, возврат тела, промо-токен).
+    message StakingDeposit {
+        optional uint32 deposit_id = 1;
+    }
+
+    // Бонус за ранг стейкинга.
+    message StakingRankBonus {
+        optional uint32 rank = 1;
+    }
+
+    // Экстра-прибыль стейкинга.
+    message StakingExtraIncome {
+        optional uint32 deposit_id = 1;
+        optional uint32 extra_promo_id = 2;
+    }
+
+    // Награда за задание быстрого старта.
+    message QuickStartTaskReward {
+        optional uint32 task_id = 1;
+    }
+
+    // Билет лотереи.
+    message Lottery {
+        optional uint32 draw_id = 1;
+    }
+
+    // Приз лотереи: тираж и вид части фонда (`Lottery.Prize.Kind` числом).
+    message LotteryPrize {
+        optional uint32 draw_id = 1;
+        optional uint32 prize_kind = 2;
+    }
 }
 
 // Ответ с историей транзакций.
