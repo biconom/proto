@@ -110,6 +110,12 @@ pub struct GetMarketingFlagsResponse {
     /// 2,50 $ за 1 WINZU (вниз). Выключен — матчинг платится в USDT, как раньше.
     #[prost(bool, tag = "7")]
     pub matching_bonus_winzu: bool,
+    /// Суточный лимит исходящих USDT из кабинета: исходящие переводы другим
+    /// аккаунтам + выводы (в обработке и выполненные) за скользящие 24 часа
+    /// не больше 1000 USDT. Превышение — `FAILED_PRECONDITION`
+    /// `DAILY_OUTGOING_LIMIT_EXCEEDED`. Выключен — лимита нет.
+    #[prost(bool, tag = "8")]
+    pub daily_outgoing_limit: bool,
 }
 /// Запрос на изменение глобальной битовой маски маркетинга.
 /// Каждое поле — отдельный бит маски `MarketingFlags`.
@@ -137,6 +143,9 @@ pub struct SetMarketingFlagsRequest {
     /// Матчинг-бонус подарочными WINZU вместо USDT.
     #[prost(bool, optional, tag = "7")]
     pub matching_bonus_winzu: ::core::option::Option<bool>,
+    /// Суточный лимит исходящих USDT из кабинета (1000 USDT за 24 часа).
+    #[prost(bool, optional, tag = "8")]
+    pub daily_outgoing_limit: ::core::option::Option<bool>,
 }
 /// Запрос на чтение битовой маски флагов дистрибьютора.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]

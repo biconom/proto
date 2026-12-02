@@ -110,6 +110,11 @@ message GetMarketingFlagsResponse {
     // по прежней формуле в USDT и конвертируется по фиксированной расчётной цене
     // 2,50 $ за 1 WINZU (вниз). Выключен — матчинг платится в USDT, как раньше.
     bool matching_bonus_winzu = 7;
+    // Суточный лимит исходящих USDT из кабинета: исходящие переводы другим
+    // аккаунтам + выводы (в обработке и выполненные) за скользящие 24 часа
+    // не больше 1000 USDT. Превышение — `FAILED_PRECONDITION`
+    // `DAILY_OUTGOING_LIMIT_EXCEEDED`. Выключен — лимита нет.
+    bool daily_outgoing_limit = 8;
 }
 
 // Запрос на изменение глобальной битовой маски маркетинга.
@@ -130,6 +135,8 @@ message SetMarketingFlagsRequest {
     optional bool staking_promo_winzu = 6;
     // Матчинг-бонус подарочными WINZU вместо USDT.
     optional bool matching_bonus_winzu = 7;
+    // Суточный лимит исходящих USDT из кабинета (1000 USDT за 24 часа).
+    optional bool daily_outgoing_limit = 8;
 }
 
 // Запрос на чтение битовой маски флагов дистрибьютора.
