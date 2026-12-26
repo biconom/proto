@@ -42,3 +42,17 @@ TREE_STATUS_INVALID`, `NOT_FOUND TREE_NOT_FOUND`.
 | `FAILED_PRECONDITION SLOT_CAPACITY_UPGRADE_DISABLED` | ширина слота в дереве с очередью не докупается |
 
 `executor_slot_id = 0` — действующего слота нет: очередь видна, `next_place` не заполнено.
+
+## Имена деревьев меняются
+
+Менять будет сама миграция при запуске нового дерева. **Обращайтесь к дереву по `id`: он не меняется.** Имя
+(`Tree.name`, `License.Plan.title`) — только для показа.
+
+| `Tree.id` | Имя сейчас | Имя после запуска | `Tree.status` |
+|---:|---|---|---|
+| 1 | `Lite` | `Lite Archive` | `ARCHIVED` |
+| 2 | `Pro` | `Pro Archive` | `ARCHIVED` |
+| 3 | `Ultra` | `Ultra` | `CANCELLED` |
+| 4 | — | уточняется | `ACTIVE` |
+
+Если иконка, баннер или стиль выбирается по имени дерева, после переименования они пропадут: перевести на `id`.
