@@ -26,6 +26,15 @@ message Tree {
 		repeated Tree items = 1;
 	}
 
+	// Доступность дерева. Покупать и дарить тариф можно только в ACTIVE.
+	enum Status {
+		UNSPECIFIED = 0;
+		ACTIVE = 1;			// Работает
+		UNAVAILABLE = 2;	// Пока или временно недоступно: клиенту не показывать
+		ARCHIVED = 3;		// Закрыто: новых покупок нет, прошлое показывать как архив
+		CANCELLED = 4;		// Отменено: не запустится, клиенту не показывать
+	}
+
 	uint32 id = 1;
 	string name = 2;							// Уникальное строковое имя для идентификации дерева
 	uint32 network_id = 3;						// ID сети, к которой принадлежит дерево
@@ -37,4 +46,5 @@ message Tree {
 	uint32 policy_id = 8;						// Политика, управляющая поведением всего дерева.
 	google.protobuf.Timestamp created_at = 9;
 	google.protobuf.Timestamp updated_at = 10;
+	Status status = 11;							// Доступность дерева
 }

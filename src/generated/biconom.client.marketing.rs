@@ -374,6 +374,74 @@ pub struct GetSlotBreadcrumbsResponse {
     #[prost(message, repeated, tag = "7")]
     pub accounts: ::prost::alloc::vec::Vec<super::super::types::Account>,
 }
+/// Запрос экрана расстановки.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetPlacementQueueRequest {
+    /// Дерево с очередью на расстановку.
+    #[prost(uint32, tag = "1")]
+    pub tree_id: u32,
+}
+/// Экран расстановки: одно согласованное состояние очереди и следующего места.
+/// Справочники как везде: id слота → `slots` → `slots\[\].distributor_id` → `distributors`
+/// → `distributors\[\].account_id` → `accounts`; дедуплицированы, сопоставлять по id.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetPlacementQueueResponse {
+    /// Ваш слот в этом дереве. 0 — действующего слота нет, расставлять нельзя.
+    #[prost(uint32, tag = "1")]
+    pub executor_slot_id: u32,
+    #[prost(uint32, tag = "2")]
+    pub tree_id: u32,
+    /// Не заполнено при `executor_slot_id = 0`.
+    #[prost(message, optional, tag = "3")]
+    pub next_place: ::core::option::Option<get_placement_queue_response::NextPlace>,
+    /// Сколько всего личников ждёт. Список — первые 100, ближайший срок первым; остальные —
+    /// `ListPendingManualPlacementSlots { tree_id, cursor }`.
+    #[prost(uint32, tag = "4")]
+    pub total_count: u32,
+    /// `auto_placement_at` — когда система поставит слот сама, на следующее место.
+    #[prost(message, repeated, tag = "5")]
+    pub items: ::prost::alloc::vec::Vec<list_unplaced_slots_response::UnplacedSlot>,
+    #[prost(message, repeated, tag = "6")]
+    pub slots: ::prost::alloc::vec::Vec<super::super::types::Slot>,
+    #[prost(message, repeated, tag = "7")]
+    pub slot_states: ::prost::alloc::vec::Vec<
+        super::super::types::marketing_slot::State,
+    >,
+    #[prost(message, repeated, tag = "8")]
+    pub distributors: ::prost::alloc::vec::Vec<super::super::types::Distributor>,
+    #[prost(message, repeated, tag = "9")]
+    pub accounts: ::prost::alloc::vec::Vec<super::super::types::Account>,
+}
+/// Nested message and enum types in `GetPlacementQueueResponse`.
+pub mod get_placement_queue_response {
+    /// Место в первой линии слота `NextPlace.parent_id`.
+    #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct Place {
+        /// Номер места, с 1
+        #[prost(uint32, tag = "1")]
+        pub branch_number: u32,
+        /// Кто стоит. Не заполнено — место свободно
+        #[prost(uint32, optional, tag = "2")]
+        pub slot_id: ::core::option::Option<u32>,
+    }
+    /// Место, куда алгоритм поставит следующего.
+    #[derive(Clone, PartialEq, ::prost::Message)]
+    pub struct NextPlace {
+        /// Слот, под который ставим
+        #[prost(uint32, tag = "1")]
+        pub parent_id: u32,
+        /// Свободное место в его первой линии
+        #[prost(uint32, tag = "2")]
+        pub parent_branch_number: u32,
+        /// Путь сверху вниз: `\[0\]` — ваш слот, последний — `parent_id`. Индекс = номер линии;
+        /// один элемент — ставим прямо под вас.
+        #[prost(uint32, repeated, tag = "3")]
+        pub chain_ids: ::prost::alloc::vec::Vec<u32>,
+        /// Вся первая линия `parent_id` по порядку мест
+        #[prost(message, repeated, tag = "4")]
+        pub places: ::prost::alloc::vec::Vec<Place>,
+    }
+}
 /// Generated server implementations.
 pub mod marketing_service_server {
     #![allow(
@@ -535,6 +603,17 @@ pub mod marketing_service_server {
             request: tonic::Request<super::ManualPlacementRequest>,
         ) -> std::result::Result<
             tonic::Response<super::super::super::types::MarketingSlot>,
+            tonic::Status,
+        >;
+        /// Экран расстановки дерева с очередью (`License.Plan.placement_queue_duration > 0`): следующее
+        /// место, путь до него и личники, ожидающие расстановки. Место выбирает алгоритм, партнёр — только
+        /// кого поставить первым: `PurchaseManualPlacement { slot_id, target_location }`, где
+        /// `target_location` — показанное место. Если его уже заняли — `FAILED_PRECONDITION  SLOT_PLACEMENT_MOVED`: запросить экран заново. Дерево без очереди — `FAILED_PRECONDITION  SLOT_PLACEMENT_DISABLED`. Слот-контекст сессии не нужен: слот берётся по `tree_id`.
+        async fn get_placement_queue(
+            &self,
+            request: tonic::Request<super::GetPlacementQueueRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetPlacementQueueResponse>,
             tonic::Status,
         >;
         /// Получить баланс квоты расстановок и последние записи журнала.
@@ -1454,6 +1533,55 @@ pub mod marketing_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = PurchaseManualPlacementSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/biconom.client.marketing.MarketingService/GetPlacementQueue" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetPlacementQueueSvc<T: MarketingService>(pub Arc<T>);
+                    impl<
+                        T: MarketingService,
+                    > tonic::server::UnaryService<super::GetPlacementQueueRequest>
+                    for GetPlacementQueueSvc<T> {
+                        type Response = super::GetPlacementQueueResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetPlacementQueueRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MarketingService>::get_placement_queue(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetPlacementQueueSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

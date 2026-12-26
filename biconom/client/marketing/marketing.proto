@@ -92,6 +92,14 @@ service MarketingService {
     // Если целевая позиция совпадает с автоматической, оплата может быть нулевой, но операция фиксируется.
     rpc PurchaseManualPlacement(ManualPlacementRequest) returns (biconom.types.MarketingSlot);
 
+    // Экран расстановки дерева с очередью (`License.Plan.placement_queue_duration > 0`): следующее
+    // место, путь до него и личники, ожидающие расстановки. Место выбирает алгоритм, партнёр — только
+    // кого поставить первым: `PurchaseManualPlacement { slot_id, target_location }`, где
+    // `target_location` — показанное место. Если его уже заняли — `FAILED_PRECONDITION
+    // SLOT_PLACEMENT_MOVED`: запросить экран заново. Дерево без очереди — `FAILED_PRECONDITION
+    // SLOT_PLACEMENT_DISABLED`. Слот-контекст сессии не нужен: слот берётся по `tree_id`.
+    rpc GetPlacementQueue(GetPlacementQueueRequest) returns (GetPlacementQueueResponse);
+
     // =========================================================================
     // История расстановок и квота
     // Контекст авторизации: slot_id
@@ -359,4 +367,45 @@ message GetSlotBreadcrumbsResponse {
     // Дедуплицированные аккаунты-владельцы дистрибьюторов; внутри аккаунта — `User`
     // с аватаром и статусом присутствия.
     repeated biconom.types.Account accounts = 7;
+}
+
+// Запрос экрана расстановки.
+message GetPlacementQueueRequest {
+    // Дерево с очередью на расстановку.
+    uint32 tree_id = 1;
+}
+
+// Экран расстановки: одно согласованное состояние очереди и следующего места.
+// Справочники как везде: id слота → `slots` → `slots[].distributor_id` → `distributors`
+// → `distributors[].account_id` → `accounts`; дедуплицированы, сопоставлять по id.
+message GetPlacementQueueResponse {
+    // Место в первой линии слота `NextPlace.parent_id`.
+    message Place {
+        uint32 branch_number = 1;     // Номер места, с 1
+        optional uint32 slot_id = 2;  // Кто стоит. Не заполнено — место свободно
+    }
+    // Место, куда алгоритм поставит следующего.
+    message NextPlace {
+        uint32 parent_id = 1;            // Слот, под который ставим
+        uint32 parent_branch_number = 2; // Свободное место в его первой линии
+        // Путь сверху вниз: `[0]` — ваш слот, последний — `parent_id`. Индекс = номер линии;
+        // один элемент — ставим прямо под вас.
+        repeated uint32 chain_ids = 3;
+        repeated Place places = 4;       // Вся первая линия `parent_id` по порядку мест
+    }
+    // Ваш слот в этом дереве. 0 — действующего слота нет, расставлять нельзя.
+    uint32 executor_slot_id = 1;
+    uint32 tree_id = 2;
+    // Не заполнено при `executor_slot_id = 0`.
+    optional NextPlace next_place = 3;
+    // Сколько всего личников ждёт. Список — первые 100, ближайший срок первым; остальные —
+    // `ListPendingManualPlacementSlots { tree_id, cursor }`.
+    uint32 total_count = 4;
+    // `auto_placement_at` — когда система поставит слот сама, на следующее место.
+    repeated ListUnplacedSlotsResponse.UnplacedSlot items = 5;
+
+    repeated biconom.types.Slot slots = 6;
+    repeated biconom.types.MarketingSlot.State slot_states = 7;
+    repeated biconom.types.Distributor distributors = 8;
+    repeated biconom.types.Account accounts = 9;
 }

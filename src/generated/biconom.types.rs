@@ -8034,7 +8034,7 @@ pub mod license {
         /// Название плана (например, "Premium Monthly")
         #[prost(string, tag = "2")]
         pub title: ::prost::alloc::string::String,
-        /// Доступен ли план к покупке в данный момент
+        /// Доступен ли план к покупке в данный момент (тариф включён и дерево ACTIVE)
         #[prost(bool, tag = "3")]
         pub enabled: bool,
         /// Длительность расчетного периода (биллинг-цикла) в секундах
@@ -8051,6 +8051,13 @@ pub mod license {
         /// Пример: 5 = при регистрации слот получает 5 бесплатных расстановок.
         #[prost(uint32, tag = "7")]
         pub free_placements_initial: u32,
+        /// Очередь на расстановку, секунды. 0 — очереди нет, действуют общие правила дерева.
+        ///
+        /// >
+        /// > 0 — новый слот столько ждёт вышестоящего, затем его ставит система; место выбирает
+        /// > алгоритм, расстановка бесплатна, ширина слота не докупается (`GetPlacementQueue`).
+        #[prost(uint32, tag = "8")]
+        pub placement_queue_duration: u32,
     }
     /// Nested message and enum types in `Plan`.
     pub mod plan {
@@ -9220,6 +9227,9 @@ pub struct Tree {
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(message, optional, tag = "10")]
     pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Доступность дерева
+    #[prost(enumeration = "tree::Status", tag = "11")]
+    pub status: i32,
 }
 /// Nested message and enum types in `Tree`.
 pub mod tree {
@@ -9259,6 +9269,56 @@ pub mod tree {
     pub struct List {
         #[prost(message, repeated, tag = "1")]
         pub items: ::prost::alloc::vec::Vec<super::Tree>,
+    }
+    /// Доступность дерева. Покупать и дарить тариф можно только в ACTIVE.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Status {
+        Unspecified = 0,
+        /// Работает
+        Active = 1,
+        /// Пока или временно недоступно: клиенту не показывать
+        Unavailable = 2,
+        /// Закрыто: новых покупок нет, прошлое показывать как архив
+        Archived = 3,
+        /// Отменено: не запустится, клиенту не показывать
+        Cancelled = 4,
+    }
+    impl Status {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "UNSPECIFIED",
+                Self::Active => "ACTIVE",
+                Self::Unavailable => "UNAVAILABLE",
+                Self::Archived => "ARCHIVED",
+                Self::Cancelled => "CANCELLED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "UNSPECIFIED" => Some(Self::Unspecified),
+                "ACTIVE" => Some(Self::Active),
+                "UNAVAILABLE" => Some(Self::Unavailable),
+                "ARCHIVED" => Some(Self::Archived),
+                "CANCELLED" => Some(Self::Cancelled),
+                _ => None,
+            }
+        }
     }
 }
 /// TreeDistributorPolicy определяет набор правил для группы связей TreeDistributor.

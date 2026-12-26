@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package biconom.admin.marketing;
 
+import "biconom/types/tree.proto";
 import "google/protobuf/empty.proto";
 
 import "biconom/types/license.proto";
@@ -46,6 +47,17 @@ service MarketingService {
     // спонсора в дереве спонсорства. Маркетинговые деревья (слоты) НЕ
     // затрагиваются, история начислений задним числом НЕ пересчитывается.
     rpc SetDistributorParent(SetDistributorParentRequest) returns (SetDistributorParentResponse);
+
+    // ROOT: сменить доступность дерева (`biconom.types.Tree.Status`). Закрывает и открывает новые
+    // покупки и гранты; действующие лицензии, их продление и выплаты не меняет.
+    rpc SetTreeStatus(SetTreeStatusRequest) returns (biconom.types.Tree);
+}
+
+// Запрос на смену доступности дерева.
+message SetTreeStatusRequest {
+    uint32 tree_id = 1;
+    // UNSPECIFIED — ошибка INVALID_ARGUMENT TREE_STATUS_INVALID.
+    biconom.types.Tree.Status status = 2;
 }
 
 // Запрос на выдачу лицензии администратором.

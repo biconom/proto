@@ -39,6 +39,7 @@
   - С `target_location`: расчёт с учётом системы квот.
   Ответ содержит `payment_kind` (oneof) и `quota_available`.
 - **`PurchaseManualPlacement`**: Фактическая расстановка слота. Использует те же аргументы. При необходимости списывает квоту или деньги. Возвращает `biconom.types.MarketingSlot`.
+- **`GetPlacementQueue`**: Экран расстановки дерева с очередью (`License.Plan.placement_queue_duration > 0`): следующее место, путь до него, первая линия и ожидающие личники. Место выбирает алгоритм, партнёр — только кого поставить первым (`PurchaseManualPlacement` с показанным местом; занято — `SLOT_PLACEMENT_MOVED`). Слот-контекст не нужен.
 - **`GetPlacementBalance`**: Возвращает `MarketingSlotPlacement.BalanceWithHistory` — баланс квоты расстановок + последние `recent_limit` записей журнала. Если `slot_id` не указан — используется авторизованный.
 - **`ListPlacementLog`**: Пагинированная история расстановок слота (`MarketingSlotPlacement.ListLogResponse`). Поддерживает cursor-пагинацию, сортировку через `Sort` (FORWARD / BACKWARD) и фильтрацию по `filter_kinds`.
 
