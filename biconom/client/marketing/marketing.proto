@@ -100,6 +100,18 @@ service MarketingService {
     // SLOT_PLACEMENT_DISABLED`. Слот-контекст сессии не нужен: слот берётся по `tree_id`.
     rpc GetPlacementQueue(GetPlacementQueueRequest) returns (GetPlacementQueueResponse);
 
+    // Достижения тарифа $30: линии 1–7, их секторы, кто засчитан и что уже оплачено.
+    // Призы линий 1–3 начисляются сами, один раз на аккаунт; линии 4–7 выдаёт компания вручную.
+    // Чужие достижения видны по тем же правилам, что и профиль (`DistributorService.Get`).
+    rpc GetAchievements(GetAchievementsRequest) returns (GetAchievementsResponse);
+
+    // Условия акции Win360: 12 месяцев тарифа $30 одной покупкой, 2 месяца и стейкинг в подарок.
+    rpc GetWin360Offer(google.protobuf.Empty) returns (Win360Offer);
+    // Купить Win360 себе; деньги — с того же кошелька, что и `PurchaseLicensePlan`. Ошибки те же.
+    // Продажи закрыты — `FAILED_PRECONDITION LICENSE_PLAN_DISABLED`. Число покупок не ограничено:
+    // месяцы встают в очередь за уже оплаченными.
+    rpc PurchaseWin360(google.protobuf.Empty) returns (PurchaseWin360Response);
+
     // =========================================================================
     // История расстановок и квота
     // Контекст авторизации: slot_id
@@ -367,6 +379,65 @@ message GetSlotBreadcrumbsResponse {
     // Дедуплицированные аккаунты-владельцы дистрибьюторов; внутри аккаунта — `User`
     // с аватаром и статусом присутствия.
     repeated biconom.types.Account accounts = 7;
+}
+
+// Запрос достижений. Не заполнено — свои.
+message GetAchievementsRequest {
+    optional biconom.types.Distributor.Id distributor_id = 1;
+}
+
+// Достижения партнёра в дереве тарифа $30.
+message GetAchievementsResponse {
+    // Приз, который выдаётся вручную.
+    enum Gift {
+        GIFT_UNSPECIFIED = 0;
+        GIFT_PHONE = 1;      // Линия 4: iPhone 18 Pro Max
+        GIFT_WATCH = 2;      // Линия 5: Rolex или Cartier
+        GIFT_CAR = 3;        // Линия 6: Mercedes
+        GIFT_APARTMENT = 4;  // Линия 7: квартира в Дубае
+    }
+    // Сектор линии: закрыт, когда засчитанных партнёров не меньше `required`.
+    message Sector {
+        uint32 number = 1;               // С 1
+        uint32 required = 2;             // Порог в засчитанных партнёрах
+        biconom.types.Price reward = 3;  // Приз за сектор; у линий 4–7 не заполнен
+        // Уже оплачен. Остаётся true, даже если партнёров в линии потом стало меньше.
+        bool paid = 4;
+    }
+    message Line {
+        uint32 line = 1;              // 1..7
+        uint32 places = 2;            // Мест в линии: 5, 25, 125…
+        uint32 partners_total = 3;    // Партнёров в линии сейчас
+        // Сколько из них вычесть (красная часть шкалы): сами тариф ещё не покупали. Подарочные месяцы,
+        // оплата WinTime и покупка другим партнёром не считаются. Автопродление считается.
+        uint32 partners_excluded = 4;
+        repeated Sector sectors = 5;
+        // Ближайший неоплаченный сектор. Не заполнен — все оплачены. У линий 4–7 всегда 1.
+        optional uint32 target_sector = 6;
+        Gift gift = 7;                // Приз линий 4–7
+        // Условие линии выполнено: засчитанных хватает на последний сектор либо все секторы оплачены.
+        bool completed = 8;
+    }
+    uint32 distributor_id = 1;
+    uint32 tree_id = 2;
+    // Действующий слот в этом дереве. 0 — тарифа нет: счётчики линий нулевые, оплаченные секторы видны.
+    uint32 slot_id = 3;
+    repeated Line lines = 4;          // Всегда 7, по порядку
+}
+
+// Условия Win360.
+message Win360Offer {
+    bool on_sale = 1;                       // Можно купить сейчас
+    uint32 tree_id = 2;
+    biconom.types.Price price = 3;          // За всё сразу
+    uint32 paid_months = 4;                 // Оплаченных месяцев
+    uint32 gift_months = 5;                 // Месяцев в подарок
+    biconom.types.Price gift_staking = 6;   // Подарочный депозит стейкинга
+}
+
+message PurchaseWin360Response {
+    biconom.types.MarketingSlot.State slot_state = 1;
+    uint32 staking_deposit_id = 2;          // Подарочный депозит
 }
 
 // Запрос экрана расстановки.

@@ -61,6 +61,15 @@ message Transaction {
                 QuickStartCompletionBonusDetails quick_start_completion_bonus = 35;
                 LotteryTicketDetails lottery_ticket = 36;
                 LotteryPrizeDetails lottery_prize = 37;
+                LineAchievementDetails line_achievement = 38;
+            }
+
+            // Приз за закрытый сектор линии в дереве тарифа $30 (`MarketingService.GetAchievements`);
+            // сумма — в `amount`.
+            message LineAchievementDetails {
+                uint32 slot_id = 1;  // Слот, под которым закрылся сектор
+                uint32 line = 2;     // Линия, 1..3
+                uint32 sector = 3;   // Сектор линии, с 1
             }
 
             // Списание WIN_TIME за билет лотереи «5 из 36»; сумма — в `amount`.

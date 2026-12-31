@@ -111,6 +111,7 @@ message HistoryFilter {
             Any quick_start_completion_bonus = 35;
             Lottery lottery_ticket = 36;
             LotteryPrize lottery_prize = 37;
+            LineAchievement line_achievement = 38;
         }
     }
 
@@ -192,6 +193,12 @@ message HistoryFilter {
     message SlotQuestReward {
         optional uint32 slot_id = 1;
         optional uint32 quest_id = 2;
+    }
+
+    // Приз за сектор линии (тариф $30).
+    message LineAchievement {
+        optional uint32 slot_id = 1;
+        optional uint32 line = 2;
     }
 
     // Реферальная WinTime: приглашённый.

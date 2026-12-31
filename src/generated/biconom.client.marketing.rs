@@ -374,6 +374,151 @@ pub struct GetSlotBreadcrumbsResponse {
     #[prost(message, repeated, tag = "7")]
     pub accounts: ::prost::alloc::vec::Vec<super::super::types::Account>,
 }
+/// Запрос достижений. Не заполнено — свои.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAchievementsRequest {
+    #[prost(message, optional, tag = "1")]
+    pub distributor_id: ::core::option::Option<super::super::types::distributor::Id>,
+}
+/// Достижения партнёра в дереве тарифа $30.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAchievementsResponse {
+    #[prost(uint32, tag = "1")]
+    pub distributor_id: u32,
+    #[prost(uint32, tag = "2")]
+    pub tree_id: u32,
+    /// Действующий слот в этом дереве. 0 — тарифа нет: счётчики линий нулевые, оплаченные секторы видны.
+    #[prost(uint32, tag = "3")]
+    pub slot_id: u32,
+    /// Всегда 7, по порядку
+    #[prost(message, repeated, tag = "4")]
+    pub lines: ::prost::alloc::vec::Vec<get_achievements_response::Line>,
+}
+/// Nested message and enum types in `GetAchievementsResponse`.
+pub mod get_achievements_response {
+    /// Сектор линии: закрыт, когда засчитанных партнёров не меньше `required`.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct Sector {
+        /// С 1
+        #[prost(uint32, tag = "1")]
+        pub number: u32,
+        /// Порог в засчитанных партнёрах
+        #[prost(uint32, tag = "2")]
+        pub required: u32,
+        /// Приз за сектор; у линий 4–7 не заполнен
+        #[prost(message, optional, tag = "3")]
+        pub reward: ::core::option::Option<super::super::super::types::Price>,
+        /// Уже оплачен. Остаётся true, даже если партнёров в линии потом стало меньше.
+        #[prost(bool, tag = "4")]
+        pub paid: bool,
+    }
+    #[derive(Clone, PartialEq, ::prost::Message)]
+    pub struct Line {
+        /// 1..7
+        #[prost(uint32, tag = "1")]
+        pub line: u32,
+        /// Мест в линии: 5, 25, 125…
+        #[prost(uint32, tag = "2")]
+        pub places: u32,
+        /// Партнёров в линии сейчас
+        #[prost(uint32, tag = "3")]
+        pub partners_total: u32,
+        /// Сколько из них вычесть (красная часть шкалы): сами тариф ещё не покупали. Подарочные месяцы,
+        /// оплата WinTime и покупка другим партнёром не считаются. Автопродление считается.
+        #[prost(uint32, tag = "4")]
+        pub partners_excluded: u32,
+        #[prost(message, repeated, tag = "5")]
+        pub sectors: ::prost::alloc::vec::Vec<Sector>,
+        /// Ближайший неоплаченный сектор. Не заполнен — все оплачены. У линий 4–7 всегда 1.
+        #[prost(uint32, optional, tag = "6")]
+        pub target_sector: ::core::option::Option<u32>,
+        /// Приз линий 4–7
+        #[prost(enumeration = "Gift", tag = "7")]
+        pub gift: i32,
+        /// Условие линии выполнено: засчитанных хватает на последний сектор либо все секторы оплачены.
+        #[prost(bool, tag = "8")]
+        pub completed: bool,
+    }
+    /// Приз, который выдаётся вручную.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Gift {
+        Unspecified = 0,
+        /// Линия 4: iPhone 18 Pro Max
+        Phone = 1,
+        /// Линия 5: Rolex или Cartier
+        Watch = 2,
+        /// Линия 6: Mercedes
+        Car = 3,
+        /// Линия 7: квартира в Дубае
+        Apartment = 4,
+    }
+    impl Gift {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "GIFT_UNSPECIFIED",
+                Self::Phone => "GIFT_PHONE",
+                Self::Watch => "GIFT_WATCH",
+                Self::Car => "GIFT_CAR",
+                Self::Apartment => "GIFT_APARTMENT",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "GIFT_UNSPECIFIED" => Some(Self::Unspecified),
+                "GIFT_PHONE" => Some(Self::Phone),
+                "GIFT_WATCH" => Some(Self::Watch),
+                "GIFT_CAR" => Some(Self::Car),
+                "GIFT_APARTMENT" => Some(Self::Apartment),
+                _ => None,
+            }
+        }
+    }
+}
+/// Условия Win360.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Win360Offer {
+    /// Можно купить сейчас
+    #[prost(bool, tag = "1")]
+    pub on_sale: bool,
+    #[prost(uint32, tag = "2")]
+    pub tree_id: u32,
+    /// За всё сразу
+    #[prost(message, optional, tag = "3")]
+    pub price: ::core::option::Option<super::super::types::Price>,
+    /// Оплаченных месяцев
+    #[prost(uint32, tag = "4")]
+    pub paid_months: u32,
+    /// Месяцев в подарок
+    #[prost(uint32, tag = "5")]
+    pub gift_months: u32,
+    /// Подарочный депозит стейкинга
+    #[prost(message, optional, tag = "6")]
+    pub gift_staking: ::core::option::Option<super::super::types::Price>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PurchaseWin360Response {
+    #[prost(message, optional, tag = "1")]
+    pub slot_state: ::core::option::Option<super::super::types::marketing_slot::State>,
+    /// Подарочный депозит
+    #[prost(uint32, tag = "2")]
+    pub staking_deposit_id: u32,
+}
 /// Запрос экрана расстановки.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetPlacementQueueRequest {
@@ -614,6 +759,31 @@ pub mod marketing_service_server {
             request: tonic::Request<super::GetPlacementQueueRequest>,
         ) -> std::result::Result<
             tonic::Response<super::GetPlacementQueueResponse>,
+            tonic::Status,
+        >;
+        /// Достижения тарифа $30: линии 1–7, их секторы, кто засчитан и что уже оплачено.
+        /// Призы линий 1–3 начисляются сами, один раз на аккаунт; линии 4–7 выдаёт компания вручную.
+        /// Чужие достижения видны по тем же правилам, что и профиль (`DistributorService.Get`).
+        async fn get_achievements(
+            &self,
+            request: tonic::Request<super::GetAchievementsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetAchievementsResponse>,
+            tonic::Status,
+        >;
+        /// Условия акции Win360: 12 месяцев тарифа $30 одной покупкой, 2 месяца и стейкинг в подарок.
+        async fn get_win360_offer(
+            &self,
+            request: tonic::Request<()>,
+        ) -> std::result::Result<tonic::Response<super::Win360Offer>, tonic::Status>;
+        /// Купить Win360 себе; деньги — с того же кошелька, что и `PurchaseLicensePlan`. Ошибки те же.
+        /// Продажи закрыты — `FAILED_PRECONDITION LICENSE_PLAN_DISABLED`. Число покупок не ограничено:
+        /// месяцы встают в очередь за уже оплаченными.
+        async fn purchase_win360(
+            &self,
+            request: tonic::Request<()>,
+        ) -> std::result::Result<
+            tonic::Response<super::PurchaseWin360Response>,
             tonic::Status,
         >;
         /// Получить баланс квоты расстановок и последние записи журнала.
@@ -1582,6 +1752,134 @@ pub mod marketing_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = GetPlacementQueueSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/biconom.client.marketing.MarketingService/GetAchievements" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetAchievementsSvc<T: MarketingService>(pub Arc<T>);
+                    impl<
+                        T: MarketingService,
+                    > tonic::server::UnaryService<super::GetAchievementsRequest>
+                    for GetAchievementsSvc<T> {
+                        type Response = super::GetAchievementsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetAchievementsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MarketingService>::get_achievements(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetAchievementsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/biconom.client.marketing.MarketingService/GetWin360Offer" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetWin360OfferSvc<T: MarketingService>(pub Arc<T>);
+                    impl<T: MarketingService> tonic::server::UnaryService<()>
+                    for GetWin360OfferSvc<T> {
+                        type Response = super::Win360Offer;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(&mut self, request: tonic::Request<()>) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MarketingService>::get_win360_offer(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetWin360OfferSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/biconom.client.marketing.MarketingService/PurchaseWin360" => {
+                    #[allow(non_camel_case_types)]
+                    struct PurchaseWin360Svc<T: MarketingService>(pub Arc<T>);
+                    impl<T: MarketingService> tonic::server::UnaryService<()>
+                    for PurchaseWin360Svc<T> {
+                        type Response = super::PurchaseWin360Response;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(&mut self, request: tonic::Request<()>) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MarketingService>::purchase_win360(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = PurchaseWin360Svc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

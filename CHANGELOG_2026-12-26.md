@@ -53,6 +53,6 @@ TREE_STATUS_INVALID`, `NOT_FOUND TREE_NOT_FOUND`.
 | 1 | `Lite` | `Lite Archive` | `ARCHIVED` |
 | 2 | `Pro` | `Pro Archive` | `ARCHIVED` |
 | 3 | `Ultra` | `Ultra` | `CANCELLED` |
-| 4 | — | уточняется | `ACTIVE` |
+| 4 | — | `Pro` | `ACTIVE` |
 
 Если иконка, баннер или стиль выбирается по имени дерева, после переименования они пропадут: перевести на `id`.

@@ -974,12 +974,26 @@ pub mod transaction {
             pub amount: ::prost::alloc::string::String,
             #[prost(
                 oneof = "entry::Details",
-                tags = "4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37"
+                tags = "4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38"
             )]
             pub details: ::core::option::Option<entry::Details>,
         }
         /// Nested message and enum types in `Entry`.
         pub mod entry {
+            /// Приз за закрытый сектор линии в дереве тарифа $30 (`MarketingService.GetAchievements`);
+            /// сумма — в `amount`.
+            #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+            pub struct LineAchievementDetails {
+                /// Слот, под которым закрылся сектор
+                #[prost(uint32, tag = "1")]
+                pub slot_id: u32,
+                /// Линия, 1..3
+                #[prost(uint32, tag = "2")]
+                pub line: u32,
+                /// Сектор линии, с 1
+                #[prost(uint32, tag = "3")]
+                pub sector: u32,
+            }
             /// Списание WIN_TIME за билет лотереи «5 из 36»; сумма — в `amount`.
             #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
             pub struct LotteryTicketDetails {
@@ -1617,6 +1631,8 @@ pub mod transaction {
                 LotteryTicket(LotteryTicketDetails),
                 #[prost(message, tag = "37")]
                 LotteryPrize(LotteryPrizeDetails),
+                #[prost(message, tag = "38")]
+                LineAchievement(LineAchievementDetails),
             }
         }
     }
@@ -5682,14 +5698,16 @@ pub mod staking {
         /// партнёра, которые работают прямо сейчас. Это и есть база выбора тира.
         ///
         /// Входит: всё, что лежит в телах активных депозитов, — начальные суммы,
-        /// реинвестированная прибыль (доход по тиру и экстра), подаренные
-        /// компанией депозиты, депозиты вне маркетинга.
-        /// НЕ входит: созревшие депозиты (они в `matured_total`) — они больше не
+        /// реинвестированная прибыль (доход по тиру и экстра).
+        /// НЕ входит: подаренные компанией и другие депозиты вне маркетинга
+        /// (`Deposit.marketing_blocked`) — доход по ним идёт, но на ставку и ранги они
+        /// не влияют; показывайте их отдельно; созревшие депозиты (они в `matured_total`) — они больше не
         /// зарабатывают; закрытые депозиты; деньги на кошельке.
         #[prost(string, tag = "3")]
         pub active_total: ::prost::alloc::string::String,
         /// Текущая ставка ТИРА за цикл — коэффициент строкой, всегда непустой.
-        /// Определяется только по `active_total`. Экстра-ставка сюда НЕ входит:
+        /// Определяется только по `active_total`, но не ниже первой ступени (5%), пока есть
+        /// хоть один активный депозит, в том числе подарочный. Экстра-ставка сюда НЕ входит:
         /// она своя у каждого депозита (`Deposit.extra_rate`).
         ///
         /// Ожидаемый доход ближайшей выплаты депозита = `Deposit.body ×  current_rate` (округление вниз). Ставка одна на все активные депозиты
@@ -6666,8 +6684,8 @@ pub mod staking {
         /// с кошелька — у соседнего `DepositOpened`.
         ///
         /// Подарок — не заработок стейкинга: в `State.total_earned` он не входит.
-        /// В `DepositsSummary.invested_total` и `active_total` подаренный депозит
-        /// входит как обычный.
+        /// В `DepositsSummary.invested_total` подаренный депозит входит как обычный, в
+        /// `active_total` — только если он в маркетинге (`marketing_blocked = false`).
         #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
         pub struct DepositGranted {
             /// Сумма подарка = `Deposit.initial_amount` подаренного депозита.
@@ -8051,11 +8069,9 @@ pub mod license {
         /// Пример: 5 = при регистрации слот получает 5 бесплатных расстановок.
         #[prost(uint32, tag = "7")]
         pub free_placements_initial: u32,
-        /// Очередь на расстановку, секунды. 0 — очереди нет, действуют общие правила дерева.
-        ///
-        /// >
-        /// > 0 — новый слот столько ждёт вышестоящего, затем его ставит система; место выбирает
-        /// > алгоритм, расстановка бесплатна, ширина слота не докупается (`GetPlacementQueue`).
+        /// Очередь на расстановку, секунды. > 0 — очередь ОТКРЫТА: одно окно 168 часов от запуска
+        /// дерева, общее для всех; ожидающих ставит вышестоящий, в конце окна остальных — система.
+        /// 0 — очереди нет: новый слот встаёт сразу. Точный срок — `auto_placement_at` ожидающих.
         #[prost(uint32, tag = "8")]
         pub placement_queue_duration: u32,
     }
@@ -8096,6 +8112,14 @@ pub mod license {
         /// Дата создания ваучера
         #[prost(message, optional, tag = "7")]
         pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+        /// Подарок компании: получатель за этот месяц не платил. Первый месяц после запуска
+        /// тарифа $30 приходит без `price`, месяц за неизрасходованный Pro — с ценой тарифа.
+        /// У ваучеров, выпущенных до запуска, всегда false.
+        #[prost(bool, tag = "8")]
+        pub gift: bool,
+        /// Выпущен по акции Win360 (12 оплаченных месяцев и 2 подарочных)
+        #[prost(bool, tag = "9")]
+        pub win360: bool,
     }
     /// Nested message and enum types in `Voucher`.
     pub mod voucher {
@@ -10387,8 +10411,8 @@ pub mod wintime_shop {
         pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
         /// Маска ОБЯЗАТЕЛЬНЫХ условий покупки — побитовое ИЛИ значений
         /// `RequiredLicense` (см. enum выше). `0` — товар доступен всем.
-        /// Пример: `2` (REQUIRED_LICENSE_TREE_PRO) — купить может только
-        /// обладатель активного тарифа PRO.
+        /// Пример: `4` (REQUIRED_LICENSE_TARIFF_30) — купить может только
+        /// обладатель активного тарифа $30.
         ///
         /// Условия проверяются НЕЗАВИСИМО от гейта семейства: у TREE_LICENSE
         /// сверх маски действует ограничение «один раз на дерево». Невыполненное
@@ -10426,7 +10450,7 @@ pub mod wintime_shop {
         /// Специфика лицензии дерева.
         #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
         pub struct TreeLicenseSpec {
-            /// Дерево, в котором выдаётся лицензия/слот (1 = Lite, 2 = Pro, …).
+            /// Дерево, в котором выдаётся лицензия/слот (4 — тариф $30; 1 и 2 — архивные Lite и Pro).
             #[prost(uint32, tag = "1")]
             pub tree_id: u32,
         }
@@ -10517,6 +10541,10 @@ pub mod wintime_shop {
             /// Бит 1 (значение 2): то же во ВТОРОМ дереве (Pro, tree_id = 2) —
             /// в продуктовых терминах «активный тариф PRO».
             TreePro = 2,
+            /// Бит 2 (значение 4): то же в дереве тарифа $30 (tree_id = 4). С его запуском
+            /// все товары и лотерея требуют этот бит: деревья Lite и старого Pro в архиве,
+            /// условия с битами 1 и 2 не выполняются ни у кого.
+            Tariff30 = 4,
         }
         impl RequiredLicense {
             /// String value of the enum field names used in the ProtoBuf definition.
@@ -10528,6 +10556,7 @@ pub mod wintime_shop {
                     Self::Unspecified => "REQUIRED_LICENSE_UNSPECIFIED",
                     Self::TreeLite => "REQUIRED_LICENSE_TREE_LITE",
                     Self::TreePro => "REQUIRED_LICENSE_TREE_PRO",
+                    Self::Tariff30 => "REQUIRED_LICENSE_TARIFF_30",
                 }
             }
             /// Creates an enum from field names used in the ProtoBuf definition.
@@ -10536,6 +10565,7 @@ pub mod wintime_shop {
                     "REQUIRED_LICENSE_UNSPECIFIED" => Some(Self::Unspecified),
                     "REQUIRED_LICENSE_TREE_LITE" => Some(Self::TreeLite),
                     "REQUIRED_LICENSE_TREE_PRO" => Some(Self::TreePro),
+                    "REQUIRED_LICENSE_TARIFF_30" => Some(Self::Tariff30),
                     _ => None,
                 }
             }
